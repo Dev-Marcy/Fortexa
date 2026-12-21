@@ -469,6 +469,7 @@ JSON `POST` routes that accept request bodies enforce a shared size limit before
 
 ### Audit / Observability
 - `GET /api/audit`
+- `GET /api/audit/{id}` (`operator`, `viewer`) — one record scoped to the caller; missing and other-account ids return the same `404`
 - `GET /api/audit/export?format=json|csv&scope=mine|all&from=<ISO8601>&to=<ISO8601>&decision=APPROVE|WARN|REQUIRE_APPROVAL|BLOCK&domain=<string>&actionId=<string>`
   - **Filters:** `from` / `to` (ISO 8601 date), `decision`, `domain`, `actionId` — all optional
   - **Scope:** `mine` (own entries) or `all` (operator only)
@@ -480,8 +481,10 @@ JSON `POST` routes that accept request bodies enforce a shared size limit before
     `src/lib/audit/redact.ts` *before* leaving the route — see
     [§11.1 Audit Export Redaction](#111-audit-export-redaction) below for the full
     contract (what is redacted, what is preserved, and how to extend it).
+- `GET /api/ops/submit-leases` (`operator`) — read-only counts of in-flight submission leases (`active`, `expired`, `unknownExpiry`) plus `collectedAt`
 - `GET /api/health`
 - `GET /api/metrics` (`?format=prometheus`)
+- **Audit deep links:** `/activity?entry=<audit-entry-id>` opens one decision and preserves list filters; see [docs/audit-deep-links.md](docs/audit-deep-links.md).
 
 ### Stellar
 - `GET /api/stellar/balance`

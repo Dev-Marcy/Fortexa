@@ -86,6 +86,8 @@ The following routes carry the highest authorization risk because they can trigg
 | `POST /api/policy` | High | Replaces active policy; controls all subsequent decision outcomes |
 | `POST /api/policy/rollback` | High | Reverts policy to a past version; can re-expose previously blocked behaviors |
 | `GET /api/audit/export` | High | Bulk data export; operator can access all users' entries via `scope=all` |
+| `GET /api/audit/{id}` | Medium | Single audit record lookup scoped to the authenticated user; other-account ids are indistinguishable from missing ones |
+| `GET /api/ops/submit-leases` | Medium | Aggregate in-flight submission lease counts; operator-only, read-only, and free of keys or payloads |
 | `POST /api/stellar/build-payment` | High | Constructs unsigned Stellar payment transactions; gated by quote verification |
 | `POST /api/stellar/submit-signed` | High | Broadcasts signed Stellar transactions to the network; irreversible |
 
