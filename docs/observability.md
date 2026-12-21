@@ -363,3 +363,24 @@ Reference fixtures live in scripts/fixtures/:
 | tampered-field.json | Entry with modified explanation (tamper detection) |
 | deleted-entry.json | Middle entry removed (gap detection) |
 | reordered-entries.json | Timestamps swapped to disguise reordering |
+
+
+---
+
+## In-flight submission lease summary
+
+`GET /api/ops/submit-leases` (operator only) reports how many idempotency claims
+are still unresolved across both storage paths (Postgres and the JSON file
+store). It is read-only: it never claims a key, runs cleanup, or rewrites a
+record.
+
+| Field | Meaning |
+|-------|---------|
+| `active` | Lease expiry is after the shared reference time |
+| `expired` | Lease expiry is at or before the shared reference time |
+| `unknownExpiry` | Record has no parseable expiry timestamp |
+| `collectedAt` | ISO 8601 time used for every classification |
+
+Only these four fields are returned. Keys, request hashes, payment payloads,
+and individual lease rows never leave the server. The `?tab=ops` settings
+dashboard renders the same counts with a manual refresh control.

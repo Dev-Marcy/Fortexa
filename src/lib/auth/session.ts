@@ -2,6 +2,12 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
+import {
+  isSessionGenerationCurrent,
+  registerSession,
+  rotateSessionGeneration,
+} from "@/lib/auth/session-store";
+
 export type AuthRole = "operator" | "signer" | "viewer";
 
 export type AuthSession = {
@@ -13,14 +19,33 @@ export type AuthSession = {
    * token generation of one login shares it. Logout revokes by this id.
    */
   sid: string;
+  /** Token generation within one login; refresh increments it. */
+  gen: number;
   exp: number;
+  /** Additive roles granted at login, when a session carries more than one. */
+  roles?: AuthRole[];
   publicKey?: string;
+};
+
+export type VerifySessionTokenOptions = {
+  /** Accept a token whose generation has been superseded (used during rotation). */
+  allowStaleGeneration?: boolean;
 };
 
 export const AUTH_COOKIE_KEY = "fortexa_session";
 
 /** Longest lifetime any session token is issued with. */
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+
+const DEFAULT_SESSION_TTL_SECONDS = SESSION_MAX_AGE_SECONDS;
+
+function normalizeSessionId(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function normalizeGeneration(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
 
 function getAuthSecret() {
   const secret = process.env.FORTEXA_AUTH_SECRET?.trim();
@@ -44,13 +69,25 @@ function sign(payloadPart: string) {
   return createHmac("sha256", getAuthSecret()).update(payloadPart).digest("base64url");
 }
 
-export function createSessionToken(input: { email: string; role: AuthRole; userId?: string; expiresInSeconds?: number; publicKey?: string }) {
+export function createSessionToken(input: {
+  email: string;
+  role: AuthRole;
+  userId?: string;
+  expiresInSeconds?: number;
+  publicKey?: string;
+  generation?: number;
+  sessionId?: string;
+  roles?: AuthRole[];
+}) {
   const now = Math.floor(Date.now() / 1000);
   const payload: AuthSession = {
     userId: input.userId ?? randomUUID(),
     email: input.email,
     role: input.role,
-    exp: now + (input.expiresInSeconds ?? 60 * 60 * 24 * 7),
+    sid: input.sessionId ?? randomUUID(),
+    gen: input.generation ?? 0,
+    exp: now + (input.expiresInSeconds ?? DEFAULT_SESSION_TTL_SECONDS),
+    roles: input.roles,
     publicKey: input.publicKey,
   };
 
@@ -118,6 +155,7 @@ export function verifySessionToken(token: string, options?: VerifySessionTokenOp
       exp: parsed.exp,
       gen: normalizeGeneration(parsed.gen),
       sid: normalizeSessionId(parsed.sid),
+      roles: parsed.roles,
     };
 
     if (!options?.allowStaleGeneration) {
